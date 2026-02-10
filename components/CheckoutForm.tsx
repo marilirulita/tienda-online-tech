@@ -1,18 +1,27 @@
-import { useState } from 'react';
-import { CreditCard, MapPin, ArrowLeft, Lock } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { CreditCard, MapPin, ArrowLeft, Lock, Save } from 'lucide-react';
 import { Button } from './ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Badge } from './ui/badge';
+import { Checkbox } from './ui/checkbox';
 import { CartItem } from './ShoppingCart';
+import { api } from '../services/api';
+import { toast } from 'sonner';
 
 interface CheckoutFormProps {
   cartItems: CartItem[];
   onBack: () => void;
   onComplete: (orderData: OrderData) => void;
+  user: {
+    id: string;
+    email?: string;
+    user_metadata?: {
+      name?: string;
+    };
+} | null;
 }
-
 export interface OrderData {
   shipping: {
     fullName: string;
@@ -34,7 +43,7 @@ export interface OrderData {
   total: number;
 }
 
-export function CheckoutForm({ cartItems, onBack, onComplete }: CheckoutFormProps) {
+export function CheckoutForm({ cartItems, onBack, onComplete, user }: CheckoutFormProps) {
   const subtotal = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
   const shipping = subtotal >= 100 ? 0 : 15.00;
   const total = subtotal + shipping;
@@ -48,6 +57,7 @@ export function CheckoutForm({ cartItems, onBack, onComplete }: CheckoutFormProp
   const [state, setState] = useState('');
   const [zipCode, setZipCode] = useState('');
   const [country, setCountry] = useState('Estados Unidos');
+  const [saveInfo, setSaveInfo] = useState(true);
 
   // Payment Information
   const [cardNumber, setCardNumber] = useState('');
@@ -56,6 +66,37 @@ export function CheckoutForm({ cartItems, onBack, onComplete }: CheckoutFormProp
   const [cvv, setCvv] = useState('');
 
   const [processing, setProcessing] = useState(false);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      setLoadingProfile(true);
+      // Pre-fill email and name from auth
+      setEmail(user.email || '');
+      setFullName(user.user_metadata?.name || '');
+
+      // Load saved profile
+      const loadProfile = async () => {
+        try {
+          const profile = await api.getProfile(user.id);
+          if (profile) {
+            if (profile.fullName) setFullName(profile.fullName);
+            if (profile.phone) setPhone(profile.phone);
+            if (profile.address) setAddress(profile.address);
+            if (profile.city) setCity(profile.city);
+            if (profile.state) setState(profile.state);
+            if (profile.zipCode) setZipCode(profile.zipCode);
+            if (profile.country) setCountry(profile.country);
+          }
+        } catch (error) {
+          console.error("Error loading profile", error);
+        } finally {
+          setLoadingProfile(false);
+        }
+      };
+      loadProfile();
+    }
+  }, [user]);
 
   const formatCardNumber = (value: string) => {
     const cleaned = value.replace(/\s/g, '');
@@ -71,9 +112,27 @@ export function CheckoutForm({ cartItems, onBack, onComplete }: CheckoutFormProp
     return cleaned;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setProcessing(true);
+
+    // Save profile if requested and user is logged in
+    if (user && saveInfo) {
+      try {
+        await api.saveProfile(user.id, {
+          fullName,
+          phone,
+          address,
+          city,
+          state,
+          zipCode,
+          country
+        });
+        toast.success("Información guardada para futuras compras");
+      } catch (error) {
+        console.error("Error saving profile", error);
+      }
+    }
 
     // Simulate payment processing
     setTimeout(() => {
@@ -220,6 +279,19 @@ export function CheckoutForm({ cartItems, onBack, onComplete }: CheckoutFormProp
                       required
                     />
                   </div>
+
+                  {user && (
+                    <div className="flex items-center space-x-2 pt-2">
+                      <Checkbox 
+                        id="save-info" 
+                        checked={saveInfo}
+                        onCheckedChange={(checked) => setSaveInfo(checked as boolean)}
+                      />
+                      <Label htmlFor="save-info" className="text-sm font-normal cursor-pointer">
+                        Guardar esta información para futuras compras
+                      </Label>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 

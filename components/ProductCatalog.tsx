@@ -1,17 +1,33 @@
 import { useState } from 'react';
-import { Search, Filter, ShoppingBag, Phone, Award, Truck, Shield } from 'lucide-react';
+import { Search, Filter, ShoppingBag, Phone, Award, Truck, Shield, LayoutDashboard } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
 import { Card, CardContent } from './ui/card';
-import { products, categories, Product } from '../data/products';
+import { LogIn, LogOut, User } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import { categories, Product } from '../data/products';
+import { User as UserData } from '@supabase/supabase-js';
 
 interface ProductCatalogProps {
+  products: Product[];
   onAddToCart: (product: Product, quantity: number) => void;
   onViewProduct: (product: Product) => void;
+  user: UserData | null;
+  onOpenAuth: () => void;
+  onLogout: () => void;
+  isAdmin?: boolean;
+  onAdminPanel?: () => void;
 }
 
-export function ProductCatalog({ onAddToCart, onViewProduct }: ProductCatalogProps) {
+export function ProductCatalog({ products, onAddToCart, onViewProduct, user, onOpenAuth, onLogout, isAdmin, onAdminPanel }: ProductCatalogProps) {
   const [selectedCategory, setSelectedCategory] = useState('todos');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -37,9 +53,41 @@ export function ProductCatalog({ onAddToCart, onViewProduct }: ProductCatalogPro
                 <p className="text-xs text-gray-500">Tecnología Inteligente</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Phone className="w-4 h-4 text-purple-600" />
-              <span className="text-sm hidden sm:inline">+1 (800) 555-TECH</span>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2 hidden sm:flex">
+                <Phone className="w-4 h-4 text-purple-600" />
+                <span className="text-sm">+1 (800) 555-TECH</span>
+              </div>
+              
+              {user ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" className="flex items-center gap-2">
+                      <User className="w-4 h-4" />
+                      <span className="max-w-[100px] truncate">{user.user_metadata?.name || user.email}</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Mi Cuenta</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {isAdmin && (
+                      <DropdownMenuItem onClick={onAdminPanel} className="cursor-pointer">
+                        <LayoutDashboard className="w-4 h-4 mr-2" />
+                        Panel Admin
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onClick={onLogout} className="text-red-600 cursor-pointer">
+                      <LogOut className="w-4 h-4 mr-2" />
+                      Cerrar Sesión
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <Button onClick={onOpenAuth} className="bg-purple-600 hover:bg-purple-700">
+                  <LogIn className="w-4 h-4 mr-2" />
+                  Iniciar Sesión
+                </Button>
+              )}
             </div>
           </div>
         </div>
